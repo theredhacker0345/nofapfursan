@@ -4,7 +4,7 @@ import { Play, RotateCcw, Sun, Cloud, CloudLightning, CheckCircle2, AlertCircle 
 import { toast } from "sonner";
 
 import { saveHealthCheck, fetchHealthChecks, type HealthCheck } from "@/services/nostr";
-import { getLocalHealthChecks, logActivity, mergeHealthChecks } from "@/services/localStore";
+import { getLocalHealthChecks, localDayIndex, logActivity } from "@/services/localStore";
 import { luxuryClickVibrate } from "@/lib/vibrationUtils";
 import { cn } from "@/lib/utils";
 import {
@@ -80,10 +80,12 @@ export function DailyCheckinCard({ onUpdate }: DailyCheckinCardProps) {
       setWorkingMindset(todayRec?.mindset ?? null);
       setWorkingNpt(todayRec?.npt ?? null);
 
-      // Stormy yesterday and not yet acknowledged → offer the interrupt.
+      // Stormy today and not yet acknowledged → offer the interrupt. The flag
+      // is per calendar day; a single persisted "true" meant the interrupt
+      // could only ever appear once in the install's lifetime.
       let resolved = false;
       try {
-        resolved = localStorage.getItem(STORMY_KEY) === "true";
+        resolved = localStorage.getItem(STORMY_KEY) === String(localDayIndex(new Date()));
       } catch {
         resolved = false;
       }
@@ -169,7 +171,7 @@ export function DailyCheckinCard({ onUpdate }: DailyCheckinCardProps) {
     if (!isCompletionConfirmed) return;
     setIsEmergencyLocked(false);
     try {
-      localStorage.setItem(STORMY_KEY, "true");
+      localStorage.setItem(STORMY_KEY, String(localDayIndex(new Date())));
     } catch {
       /* ignore */
     }

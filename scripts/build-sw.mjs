@@ -17,7 +17,8 @@ const DIST = process.env.DIST_DIR || "dist";
 const SW = join(DIST, "sw.js");
 
 /** Always available offline, even if an icon is missing from the build. */
-const ALWAYS = ["/", "/index.html", "/manifest.webmanifest", "/pwa-192.png", "/favicon.ico"];
+// `/pwa-192.png` does not exist in `public/`; every install wasted a 404.
+const ALWAYS = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png", "/favicon.ico"];
 
 const walk = async (dir, root = dir) => {
   const out = [];

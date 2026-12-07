@@ -1,4 +1,4 @@
-import { calculateStreak, formatElapsed, getNextMilestone } from "@/lib/streakUtils";
+import { calculateStreak, formatElapsed, getMilestone, getNextMilestone } from "@/lib/streakUtils";
 import { MilestoneIcon } from "@/components/MilestoneIcon";
 
 interface StreakCounterProps {
@@ -22,8 +22,11 @@ export function StreakCounter({ startDate }: StreakCounterProps) {
   const { days, elapsedMs } = calculateStreak(startDate);
   const next = getNextMilestone(days);
   const span = next ? next.minDays : Math.max(days, 1);
-  const from = next ? Math.max(0, span - days) : 0;
-  const progress = next ? Math.min(1, (days - from) / Math.max(1, span - from)) : 1;
+  // Measure from the milestone already reached. The old expression was derived
+  // from the days remaining, so the bar stayed empty until halfway to the next
+  // one and then jumped to full.
+  const floor = next ? getMilestone(days).minDays : 0;
+  const progress = next ? Math.min(1, (days - floor) / Math.max(1, span - floor)) : 1;
 
   return (
     <div className="text-center">
