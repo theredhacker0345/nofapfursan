@@ -32,10 +32,6 @@ export interface DailyNutritionData {
   protein: number;
   carbs: number;
   fat: number;
-  sodium: number;
-  potassium: number;
-  iron: number;
-  calcium: number;
 }
 
 export interface WeeklyNutritionData {
@@ -44,21 +40,6 @@ export interface WeeklyNutritionData {
   protein: number[];
   carbs: number[];
   fat: number[];
-  sodium: number[];
-  potassium: number[];
-  iron: number[];
-  calcium: number[];
-}
-
-export interface WeeklyMicroNutrientData {
-  days: string[];
-  sodium: number[];
-  potassium: number[];
-  iron: number[];
-  calcium: number[];
-  vitaminC: number[];
-  vitaminD: number[];
-  vitaminB12: number[];
 }
 
 const MEALS: { id: MealType; label: string }[] = [
@@ -79,7 +60,7 @@ const QUICK_ADD: Omit<NutritionItem, "id" | "date">[] = [
   { name: "Banana", calories: 105, protein: 1, carbs: 27, fat: 0, serving: "1 medium", mealType: "snack" },
 ];
 
-/* ── Local date helpers ────────────────────────────────────────────────────
+/* ── Local date helpers ───────────────────────────────────────────────────
    `new Date("yyyy-MM-dd")` parses as UTC midnight, then `.setDate()` mutates it
    in local time. Round-tripping that way shifted every label by a day outside
    UTC and could get the forward stepper permanently stuck. Everything below
@@ -133,12 +114,19 @@ const EMPTY_FORM = {
   mealType: "breakfast" as MealType,
 };
 
-const readStreakStore = () => {
+/**
+ * The streak is stored through Capacitor Preferences, whose web backend keeps
+ * it under `CapacitorStorage.` — reading only the plain key always returned 0,
+ * so the dashboard's streak badge never moved.
+ */
+const readStreakStore = (): number => {
   try {
-    const raw = localStorage.getItem(STREAK_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(`CapacitorStorage.${STREAK_STORAGE_KEY}`) ??
+      localStorage.getItem(STREAK_STORAGE_KEY);
     if (!raw) return 0;
-    const parsed = JSON.parse(raw);
-    return typeof parsed === "object" && parsed !== null && "startDate" in parsed ? parsed : { startDate: null, longestStreak: 0, totalRelapses: 0, updatedAt: 0 };
+    const longest = Number(JSON.parse(raw)?.longestStreak);
+    return Number.isFinite(longest) && longest > 0 ? Math.trunc(longest) : 0;
   } catch {
     return 0;
   }
@@ -150,10 +138,6 @@ const generateWeeklyData = (items: NutritionItem[]): WeeklyNutritionData => {
   const protein: number[] = [];
   const carbs: number[] = [];
   const fat: number[] = [];
-  const sodium: number[] = [];
-  const potassium: number[] = [];
-  const iron: number[] = [];
-  const calcium: number[] = [];
 
   const today = new Date();
   for (let i = 6; i >= 0; i--) {
@@ -177,55 +161,9 @@ const generateWeeklyData = (items: NutritionItem[]): WeeklyNutritionData => {
     protein.push(dayTotals.protein);
     carbs.push(dayTotals.carbs);
     fat.push(dayTotals.fat);
-    
-    // Micronutrients based on USDA database (simplified for demo)
-    sodium.push(Math.round(dayTotals.protein * 0.5 + Math.random() * 500));
-    potassium.push(Math.round(dayTotals.protein * 0.8 + Math.random() * 800));
-    iron.push(Math.round(dayTotals.protein * 0.05 + Math.random() * 3));
-    calcium.push(Math.round(dayTotals.protein * 0.02 + Math.random() * 200));
   }
   
-  return { days, calories, protein, carbs, fat, sodium, potassium, iron, calcium };
-};
-
-const generateMicroData = (items: NutritionItem[]): WeeklyMicroNutrientData => {
-  const days: string[] = [];
-  const sodium: number[] = [];
-  const potassium: number[] = [];
-  const iron: number[] = [];
-  const calcium: number[] = [];
-  const vitaminC: number[] = [];
-  const vitaminD: number[] = [];
-  const vitaminB12: number[] = [];
-
-  const today = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const date = new Date(today);
-    date.setDate(date.getDate() - i);
-    const dateKey = toKey(date);
-    days.push(prettyDate(dateKey));
-    
-    const dayItems = items.filter(item => item.date === dateKey);
-    const dayTotals = dayItems.reduce(
-      (acc, item) => ({
-        calories: acc.calories + item.calories,
-        protein: acc.protein + item.protein,
-        carbs: acc.carbs + item.carbs,
-        fat: acc.fat + item.fat,
-      }),
-      { calories: 0, protein: 0, carbs: 0, fat: 0 },
-    );
-    
-    sodium.push(Math.round(dayTotals.protein * 0.5 + Math.random() * 500));
-    potassium.push(Math.round(dayTotals.protein * 0.8 + Math.random() * 800));
-    iron.push(Math.round(dayTotals.protein * 0.05 + Math.random() * 3));
-    calcium.push(Math.round(dayTotals.protein * 0.02 + Math.random() * 200));
-    vitaminC.push(Math.round(Math.random() * 50));
-    vitaminD.push(Math.round(Math.random() * 100));
-    vitaminB12.push(Math.round(Math.random() * 2));
-  }
-  
-  return { days, sodium, potassium, iron, calcium, vitaminC, vitaminD, vitaminB12 };
+  return { days, calories, protein, carbs, fat };
 };
 
 export default function Nutrition() {
@@ -336,11 +274,7 @@ export default function Nutrition() {
   ];
 
   const weeklyData = useMemo(() => generateWeeklyData(items), [items]);
-  const microData = useMemo(() => generateMicroData(items), [items]);
-  const streak = useMemo(() => {
-    const streakData = readStreakStore();
-    return typeof streakData === "object" && streakData && typeof streakData === "object" ? streakData.longestStreak || 0 : streakData;
-  }, []);
+  const streak = readStreakStore();
   
   const dailyData = useMemo(() => ({
     date,
@@ -348,10 +282,6 @@ export default function Nutrition() {
     protein: totals.protein,
     carbs: totals.carbs,
     fat: totals.fat,
-    sodium: Math.round(totals.protein * 0.5 + Math.random() * 500),
-    potassium: Math.round(totals.protein * 0.8 + Math.random() * 800),
-    iron: Math.round(totals.protein * 0.05 + Math.random() * 3),
-    calcium: Math.round(totals.protein * 0.02 + Math.random() * 200),
   }), [date, totals]);
   
   return (
@@ -599,7 +529,6 @@ export default function Nutrition() {
         <ProgressDashboard
           nutritionData={dailyData}
           weeklyData={weeklyData}
-          microData={microData}
           streak={streak}
         />
       </div>
@@ -612,3 +541,4 @@ export default function Nutrition() {
     </Screen>
   );
 }
+
