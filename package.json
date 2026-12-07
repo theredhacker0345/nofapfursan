@@ -10,6 +10,7 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test": "node --test scripts/reminders.test.mjs",
     "verify": "npm run lint -- --max-warnings=0 && tsc -b --force && npm run build && npm run verify:browser",
     "flows": "node scripts/flows.mjs",
     "offline": "node scripts/offline.mjs",

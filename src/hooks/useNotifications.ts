@@ -2,8 +2,11 @@ import { useSyncExternalStore, useCallback, useEffect } from "react";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
 import { MOTIVATIONAL_MESSAGES } from "@/data/motivation";
+import { toast } from "sonner";
+import { HOUR_MS, msUntilNextReminder } from "@/lib/reminderSchedule";
 
 const ENABLED_KEY = "fursan_notifications_enabled";
+const LAST_SHOWN_KEY = "fursan_notification_last_shown";
 const INTERVAL_KEY = "fursan_notification_interval_hours";
 const DEFAULT_INTERVAL_HOURS = 3;
 const HORIZON = 10;
@@ -68,6 +71,7 @@ const persist = (patch: Partial<NotificationState>) => {
 };
 
 const cancelAll = async () => {
+  clearWebTimer();
   if (!Capacitor.isNativePlatform()) return;
   try {
     const pending = await LocalNotifications.getPending();
@@ -77,12 +81,74 @@ const cancelAll = async () => {
   }
 };
 
-const schedule = async (intervalHours: number, probe: boolean) => {
+const readLastShown = (): number | null => {
+  try {
+    const raw = Number(localStorage.getItem(LAST_SHOWN_KEY));
+    return Number.isFinite(raw) && raw > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeLastShown = (at: number) => {
+  try {
+    localStorage.setItem(LAST_SHOWN_KEY, String(at));
+  } catch {
+    /* storage unavailable — the running timer still works this session */
+  }
+};
+
+/** One in-page timer; a browser cannot wake a tab that is not open. */
+let webTimer: ReturnType<typeof setTimeout> | null = null;
+
+const clearWebTimer = () => {
+  if (webTimer !== null) {
+    clearTimeout(webTimer);
+    webTimer = null;
+  }
+};
+
+const showWebReminder = () => {
+  const body = MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)];
+  if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+    try {
+      new Notification("Fursan", { body, tag: "fursan-reminder" });
+      return;
+    } catch (error) {
+      console.warn("[Notifications] Web notification failed", error);
+    }
+  }
+  // Permission revoked or the constructor blocked: still tell the user, in-app.
+  toast("Fursan", { description: body });
+};
+
+/**
+ * Arms the reminder that works while the page is open. It waits out whatever is
+ * left of the interval (or fires at once when it elapsed while the app was
+ * closed), then repeats for as long as the page lives.
+ */
+const armWebReminder = (intervalHours: number): boolean => {
+  clearWebTimer();
+  if (Capacitor.isNativePlatform() || !isSupported() || !state.enabled) return false;
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+
+  const intervalMs = intervalHours * HOUR_MS;
+  const tick = () => {
+    showWebReminder();
+    writeLastShown(Date.now());
+    webTimer = setTimeout(tick, intervalMs);
+  };
+
+  webTimer = setTimeout(tick, msUntilNextReminder(intervalHours, Date.now(), readLastShown()));
+  return true;
+};
+
+const schedule = async (intervalHours: number) => {
   if (!isSupported()) return false;
 
   await cancelAll();
 
-  const intervalMs = intervalHours * 3_600_000;
+  const intervalMs = intervalHours * HOUR_MS;
   const body = MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)];
 
   if (Capacitor.isNativePlatform()) {
@@ -103,18 +169,7 @@ const schedule = async (intervalHours: number, probe: boolean) => {
     }
   }
 
-  if (!probe) {
-    // Browsers cannot schedule future notifications from a page. Be honest
-    // rather than logging "SIMULATED" and reporting success.
-    return false;
-  }
-  try {
-    new Notification("Fursan", { body, tag: "fursan-reminder" });
-    return true;
-  } catch (error) {
-    console.warn("[Notifications] Web notification failed", error);
-    return false;
-  }
+  return armWebReminder(intervalHours);
 };
 
 let initialised = false;
@@ -183,7 +238,7 @@ export function useNotifications() {
       }
 
       persist({ enabled: true });
-      await schedule(state.intervalHours, false);
+      await schedule(state.intervalHours);
       void showTestNotification();
       return true;
     } catch (error) {
@@ -208,7 +263,7 @@ export function useNotifications() {
     async (hours: number) => {
       const clamped = Math.min(24, Math.max(1, Math.round(hours)));
       persist({ intervalHours: clamped });
-      if (state.enabled) await schedule(clamped, false);
+      if (state.enabled) await schedule(clamped);
     },
     [],
   );
@@ -221,7 +276,7 @@ export function useNotifications() {
       await refreshPermission();
       const stored = readStored();
       setState(stored);
-      if (stored.enabled) await schedule(stored.intervalHours, false);
+      if (stored.enabled) await schedule(stored.intervalHours);
     })();
   }, [refreshPermission]);
 

@@ -46,7 +46,7 @@ const NOOR_CONNECT_URL = "https://f-droid.org/en/packages/com.noorconnect.app/";
 const CONTACT_EMAIL = "ubaid0345@proton.me";
 
 export default function Settings() {
-  const { enabled, intervalHours, setIntervalHours, isSupported } = useNotifications();
+  const { enabled, intervalHours, setIntervalHours, isSupported, canScheduleAhead } = useNotifications();
   const [erasing, setErasing] = useState(false);
 
   const handleExportKey = async () => {
@@ -118,6 +118,12 @@ export default function Settings() {
                 <span>Every hour</span>
                 <span>Every 24h</span>
               </div>
+              {!canScheduleAhead && (
+                <p className="mt-2 text-meta text-ink-faint">
+                  In this browser a reminder only fires while Fursan is open — a
+                  closed tab cannot be woken.
+                </p>
+              )}
             </div>
           </div>
         </>

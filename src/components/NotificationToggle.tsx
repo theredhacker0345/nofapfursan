@@ -40,7 +40,11 @@ export function NotificationToggle() {
       <span className="min-w-0 flex-1">
         <span className="block text-body-s font-medium text-ink">Daily reminders</span>
         <span className="block text-meta text-ink-muted">
-          {enabled ? `Every ${intervalHours}h` : "Off"}
+          {enabled
+            ? canScheduleAhead
+              ? `Every ${intervalHours}h`
+              : `Every ${intervalHours}h while Fursan is open`
+            : "Off"}
         </span>
       </span>
 
