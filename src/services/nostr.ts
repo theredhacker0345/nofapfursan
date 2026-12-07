@@ -39,9 +39,9 @@ import {
   mirrorToSecureStorage,
 } from "./localStore";
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Relays
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 export const DEFAULT_RELAYS = [
   "wss://nos.lol",
@@ -139,9 +139,9 @@ export async function removeRelay(url: string): Promise<{ relays: string[]; remo
   return { relays, removed: true };
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Shared pool + bounded queries
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 const pool = new SimplePool({ enablePing: true, enableReconnect: true });
 
@@ -246,9 +246,9 @@ async function queryRelays(
   }
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Network state
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 export interface NetworkState {
   isOnline: boolean;
@@ -287,9 +287,9 @@ export function getNetworkState(): NetworkState {
   return { ...networkState };
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Offline queue
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 interface PendingEvent {
   id: string;
@@ -422,9 +422,9 @@ export async function getPendingCount(): Promise<number> {
   return (await readQueue()).length;
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Publish
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 const PUBLISH_TIMEOUT_MS = 6000;
 const METADATA_TIMEOUT_MS = 3000;
@@ -477,9 +477,9 @@ async function publishOrQueue(event: VerifiedEvent, kind: string): Promise<boole
   return enqueue(event, kind);
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Network listener
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 let networkListenerHandle: { remove: () => Promise<void> } | null = null;
 let healthTimer: ReturnType<typeof setInterval> | null = null;
@@ -592,9 +592,9 @@ export async function shutdownNetwork(): Promise<void> {
   closeAllRelays();
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Identity
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 export interface NostrKeys {
   privateKey: Uint8Array;
@@ -681,9 +681,19 @@ export async function hasKeys(): Promise<boolean> {
  * Deliberately targeted: `localStorage.clear()` used to delete the unsynced
  * offline queue on web while erasing nothing at all on Android.
  */
+/** Things a "clear identity" keeps: the UI promises the records survive. */
+const KEPT_WHEN_CLEARING = [
+  "user_theme",
+  "fursan_streak_data",
+  "fursan_health_log",
+  "fursan_journal",
+  "fursan_activity_log",
+  "fursan_nutrition",
+];
+
 export async function resetIdentity(options: { wipeRecords?: boolean } = {}): Promise<void> {
   await Promise.all(
-    APP_KEYS.filter((key) => options.wipeRecords || key !== "fursan_streak_data").map((key) =>
+    APP_KEYS.filter((key) => options.wipeRecords || !KEPT_WHEN_CLEARING.includes(key)).map((key) =>
       SecureStorage.remove(key).catch(() => undefined),
     ),
   );
@@ -696,6 +706,10 @@ export async function resetIdentity(options: { wipeRecords?: boolean } = {}): Pr
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key) continue;
+      // The web Preferences backend prefixes its keys, so a clear that keeps
+      // records must spare `CapacitorStorage.fursan_*` as well.
+      const storedName = key.replace(/^CapacitorStorage\./, "");
+      if (!options.wipeRecords && KEPT_WHEN_CLEARING.includes(storedName)) continue;
       if (LOCAL_STORAGE_PREFIXES.some((p) => key.startsWith(p)) || key.startsWith("CapacitorStorage.")) {
         doomed.push(key);
       }
@@ -769,9 +783,9 @@ export async function getPublicKeyNpub(): Promise<string | null> {
 
 export { nip19 };
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    NIP-44 helpers
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 /**
  * Self-directed conversation key: the payload is readable only by the holder of
@@ -798,9 +812,9 @@ const noteTags = (tag: string) => [
   ["encrypted", "nip44"],
 ];
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Streak
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 export interface StreakPayload {
   days: number;
@@ -842,6 +856,7 @@ export async function fetchStreak(relayLatencyMs: number = 0): Promise<StreakPay
     const events = await queryRelays(
       { kinds: [STREAK_KIND], authors: [keys.publicKey], "#d": [STREAK_D_TAG], limit: 10 },
       relays,
+      QUERY_TIMEOUT_MS,
       relayLatencyMs,
     );
     // Newest first: `querySync` returns arrival order, not chronological.
@@ -877,9 +892,9 @@ export async function syncStreak(localStreak: StreakPayload): Promise<StreakPayl
   };
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Health check-ins
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 const HEALTH_TAG = "nofapfursan-health";
 export type { HealthCheck };
@@ -931,6 +946,7 @@ export async function fetchHealthChecks(relayLatencyMs: number = 0): Promise<Hea
     const events = await queryRelays(
       { kinds: [1], authors: [keys.publicKey], "#t": [HEALTH_TAG], limit: 150 },
       relays,
+      QUERY_TIMEOUT_MS,
       relayLatencyMs,
     );
     const remote: HealthCheck[] = [];
@@ -947,13 +963,12 @@ export async function fetchHealthChecks(relayLatencyMs: number = 0): Promise<Hea
   }
 }
 
-/* ──────────────────────────────────────────────────────────────────────────
+/* ──────────────────────────────────────────────────────────────────────
    Journal
-   ────────────────────────────────────────────────────────────────────────── */
+   ────────────────────────────────────────────────────────────────────── */
 
 const JOURNAL_TAG = "nofapfursan-journal";
 export type { JournalEntry };
-
 export async function saveJournalEntry(entry: JournalEntry): Promise<boolean> {
   if (!saveLocalJournalEntry(entry)) {
     toastFailure();
