@@ -15,10 +15,6 @@ export interface WeeklyNutritionData {
   protein: number[];
   carbs: number[];
   fat: number[];
-  sodium: number[];
-  potassium: number[];
-  iron: number[];
-  calcium: number[];
 }
 
 const WeeklyTrends: React.FC<WeeklyTrendsProps> = ({ data }) => {
@@ -31,10 +27,6 @@ const WeeklyTrends: React.FC<WeeklyTrendsProps> = ({ data }) => {
       protein: data.protein[index] || 0,
       carbs: data.carbs[index] || 0,
       fat: data.fat[index] || 0,
-      sodium: data.sodium[index] || 0,
-      potassium: data.potassium[index] || 0,
-      iron: data.iron[index] || 0,
-      calcium: data.calcium[index] || 0,
     }));
   }, [data]);
 
@@ -73,10 +65,6 @@ const WeeklyTrends: React.FC<WeeklyTrendsProps> = ({ data }) => {
       protein: "#3b82f6",
       carbs: "#10b981",
       fat: "#f59e0b",
-      sodium: "#8b5cf6",
-      potassium: "#06b6d4",
-      iron: "#84cc16",
-      calcium: "#fbbf24",
     };
     return colors[line] || "#6b7280";
   };
@@ -108,13 +96,6 @@ const WeeklyTrends: React.FC<WeeklyTrendsProps> = ({ data }) => {
     { key: 'protein', name: 'Protein', unit: 'g' },
     { key: 'carbs', name: 'Carbs', unit: 'g' },
     { key: 'fat', name: 'Fat', unit: 'g' },
-  ];
-
-  const micronutrientMetrics = [
-    { key: 'sodium', name: 'Sodium', unit: 'mg' },
-    { key: 'potassium', name: 'Potassium', unit: 'mg' },
-    { key: 'iron', name: 'Iron', unit: 'mg' },
-    { key: 'calcium', name: 'Calcium', unit: 'mg' },
   ];
 
   return (
@@ -161,56 +142,6 @@ const WeeklyTrends: React.FC<WeeklyTrendsProps> = ({ data }) => {
               <Tooltip content={<CustomTooltip />} />
               <Legend />
               {chartMetrics.map((metric) => (
-                activeLines.has(metric.key) && (
-                  <Line
-                    key={metric.key}
-                    yAxisId="left"
-                    type="monotone"
-                    dataKey={metric.key}
-                    stroke={getColor(metric.key)}
-                    strokeWidth={2}
-                    dot={{ fill: getColor(metric.key), strokeWidth: 2, r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                )
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Micronutrients Chart */}
-      <div className="surface-group p-6 rounded-lg">
-        <h4 className="text-label uppercase text-ink-faint font-medium mb-4">Micronutrient Trends</h4>
-
-        <div className="mb-4 flex flex-wrap gap-2">
-          {micronutrientMetrics.map((metric) => (
-            <button
-              key={metric.key}
-              type="button"
-              onClick={() => toggleLine(metric.key)}
-              className={cn(
-                "px-3 py-1.5 rounded-full text-label font-medium transition-all",
-                activeLines.has(metric.key)
-                  ? "text-bg shadow-md"
-                  : "bg-surface-2 text-ink-muted hover:bg-surface-3",
-              )}
-              style={{ backgroundColor: activeLines.has(metric.key) ? getColor(metric.key) : undefined }}
-            >
-              {metric.name}
-            </button>
-          ))}
-        </div>
-
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="day" stroke="hsl(var(--ink-muted))" fontSize={12} />
-              <YAxis yAxisId="left" stroke="hsl(var(--ink-muted))" fontSize={12} orientation="left" />
-              <Tooltip content={<CustomTooltip />} />
-              <Legend />
-              {micronutrientMetrics.map((metric) => (
                 activeLines.has(metric.key) && (
                   <Line
                     key={metric.key}

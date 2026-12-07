@@ -4,13 +4,12 @@ import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import MacroRing from "./MacroRing";
-import MicroHeatmap, { WeeklyMicroNutrientData } from "./MicroHeatmap";
+import MicroHeatmap from "./MicroHeatmap";
 import WeeklyTrends, { WeeklyNutritionData } from "./WeeklyTrends";
 
 interface ProgressDashboardProps {
   nutritionData: DailyNutritionData;
   weeklyData: WeeklyNutritionData;
-  microData: WeeklyMicroNutrientData;
   streak: number;
 }
 
@@ -20,16 +19,11 @@ export interface DailyNutritionData {
   protein: number;
   carbs: number;
   fat: number;
-  sodium: number;
-  potassium: number;
-  iron: number;
-  calcium: number;
 }
 
 const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
   nutritionData,
   weeklyData,
-  microData,
   streak,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'details'>('overview');
@@ -119,12 +113,6 @@ const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
       insights.push("Low calories — consider adding more food");
     if (nutritionData.protein < 80)
       insights.push("Low protein — add lean meats or beans");
-    if (nutritionData.potassium < 2000)
-      insights.push("Low potassium — add bananas, potatoes, spinach");
-    if (nutritionData.iron < 8)
-      insights.push("Low iron — include red meat, beans, leafy greens");
-    if (nutritionData.calcium < 800)
-      insights.push("Low calcium — dairy, leafy greens, fortified foods");
 
     if (insights.length === 0) {
       insights.push("Great job! You're meeting most nutritional goals");
@@ -329,15 +317,8 @@ const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
               </div>
             </div>
 
-            {/* Micro Heatmap - preview */}
-            <div className="surface-group p-6 rounded-lg">
-              <h3 className="text-label uppercase text-ink-faint font-medium mb-4">
-                Micronutrient Overview
-              </h3>
-              <div className="h-64">
-                <MicroHeatmap data={microData} />
-              </div>
-            </div>
+            {/* Micronutrients are not recorded, so this panel says so. */}
+            <MicroHeatmap />
           </motion.div>
         ) : (
           <motion.div
@@ -351,8 +332,8 @@ const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
             {/* Weekly Trends */}
             <WeeklyTrends data={weeklyData} />
 
-            {/* Micro Heatmap Full */}
-            <MicroHeatmap data={microData} />
+            {/* Micronutrients are not recorded, so this panel says so. */}
+            <MicroHeatmap />
           </motion.div>
         )}
       </AnimatePresence>
