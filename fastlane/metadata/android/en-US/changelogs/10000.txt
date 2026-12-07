@@ -1,0 +1,11 @@
+Fursan 1.0.0 — privacy-first discipline tracking.
+
+- Streak tracking with milestone ranks, best-ever record and relapse history
+- Daily mind and morning-signal check-ins with a three-week view
+- Private journal with mood and energy, encrypted before it leaves the device
+- Public relay chat in four channels
+- History, a guidance library, and a local nutrition log
+- Optional local reminders on Android
+- Works offline; encrypted backup syncs through the Nostr network, readable only
+  with your key
+- No account, no ads, no trackers, no Google Play Services
